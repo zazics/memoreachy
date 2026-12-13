@@ -40,6 +40,8 @@ from reachy_mini_conversation_app.config import (
     get_hf_connection_selection,
     refresh_runtime_config_from_env,
 )
+from reachy_mini_conversation_app.sensei import modes as sensei_modes  # reachy-sensei: mode switch
+from reachy_mini_conversation_app.sensei import events as sensei_events  # reachy-sensei: phone requests (SSE)
 from reachy_mini_conversation_app.prompts import get_session_voice, get_session_language, get_session_instructions
 from reachy_mini_conversation_app.streaming import AdditionalOutputs, audio_to_float32
 from reachy_mini_conversation_app.rfid_routes import RfidController, register_rfid_methods
@@ -1024,6 +1026,9 @@ class LocalStream:
                     return
                 self._audio_warming_up = False
                 self._tasks.append(asyncio.create_task(self.play_loop(), name="stream-play-loop"))
+                # reachy-sensei: mode switches go through this stream; requests from the phone arrive over SSE.
+                sensei_modes.attach_host(self)
+                self._tasks.append(asyncio.create_task(sensei_events.run_forever(), name="sensei-events"))
                 await asyncio.gather(*self._tasks)
             except asyncio.CancelledError:
                 logger.info("Tasks cancelled during shutdown")

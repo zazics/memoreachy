@@ -5,6 +5,7 @@ from pathlib import Path
 
 from reachy_mini_conversation_app.config import HF_SPEECH_LANGUAGES, config, get_default_voice
 from reachy_mini_conversation_app.memory import format_memory_for_prompt
+from reachy_mini_conversation_app.sensei import context as sensei_context  # reachy-sensei: child/lesson prompt parts
 from reachy_mini_conversation_app.profile_store import (
     DEFAULT_PROFILE_NAME,
     ProfileDefinition,
@@ -54,6 +55,11 @@ def get_session_instructions(instance_path: str | Path | None = None) -> str:
     if not instructions:
         raise RuntimeError("Default profile has no usable instructions")
 
+    # reachy-sensei: profiles are static files; the child (name, tone) and the lesson chosen on the phone are added here.
+    sensei_prompt = sensei_context.mode_prompt()
+    if sensei_prompt:
+        instructions = f"{instructions}\n\n{sensei_prompt}"
+
     # The backend forces speech recognition and synthesis to this language, but not the model's replies.
     language = get_session_language()
     if language != "auto":
@@ -88,6 +94,10 @@ def get_session_voice(default: str | None = None) -> str:
 
 def get_session_greeting_prompt() -> str:
     """Return the active profile greeting prompt or the app default."""
+    # reachy-sensei: right after a mode switch, Reachy opens by confirming with the child (one-shot greeting).
+    sensei_greeting = sensei_context.take_greeting_prompt()
+    if sensei_greeting:
+        return sensei_greeting
     try:
         return _active_profile().greeting or DEFAULT_GREETING_PROMPT
     except (FileNotFoundError, ProfileFormatError) as exc:
