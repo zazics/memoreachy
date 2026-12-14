@@ -9,7 +9,7 @@ REQUEST_TIMEOUT_S = 3.0
 
 
 def sensei_dojo_url() -> str | None:
-    """Return the base URL of the ``sensei-dojo`` server (e.g. ``http://192.168.1.20:8000``), or None if unset.
+    """Return the base URL of the ``sensei-dojo`` server (e.g. ``http://192.168.1.20:9000``), or None if unset.
 
     Read at each call rather than at import time, because the instance ``.env`` is loaded after the imports.
     """
