@@ -1,5 +1,7 @@
 +++
 schema_version = 1
+# reachy-sensei: voice of the normal mode (Christophe, 2026-12-14)
+voice = "Ono_Anna"
 greeting = "Start the conversation now with a brief, spontaneous greeting in French. Keep it to one sentence and vary the wording each time."
 default_tools = [
   "dance",

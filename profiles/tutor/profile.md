@@ -1,5 +1,7 @@
 +++
 schema_version = 1
+# reachy-sensei: voice of the tutor mode (Christophe, 2026-12-14)
+voice = "Uncle_Fu"
 greeting = "Start the conversation now in French: greet the child briefly, ask their first name if you do not know it yet, and ask whether they want to revise a lesson."
 default_tools = [
   "switch_mode",
