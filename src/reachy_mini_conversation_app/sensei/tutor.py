@@ -139,7 +139,52 @@ async def record_result(result: str, child_answer: str) -> dict[str, Any]:
     except client.SenseiServerError as exc:
         return client.error_result(exc)
     next_step = "Call tutor_end_session." if recorded["done"] else "Call tutor_next_question."
-    return {"recorded": True, "remaining": recorded["remaining"], "next_step": next_step}
+    return {
+        "recorded": True,
+        "remaining": recorded["remaining"],
+        # Computed by the server (halving and daily cap included); the profile keeps it for the end of the session.
+        "points_earned": int(recorded.get("points_earned", 0)),
+        "next_step": next_step,
+    }
+
+
+_POINTS_FIELDS = (
+    "earned_this_session",
+    "answer_points",
+    "session_bonus",
+    "lesson_bonus",
+    "streak_bonus",
+    "streak_days",
+    "full_session",
+    "decay_level",
+    "capped",
+    "balance",
+)
+
+
+def _points_for_model(points: dict[str, Any]) -> dict[str, Any]:
+    """Shape the summary's ``points`` block for the model: the server's numbers plus notes explaining them.
+
+    The robot computes nothing: every number comes from ``sensei-dojo``. The notes only turn the flags into words, so
+    the model can say why a session earned little without guessing (or inventing a number).
+    """
+    shaped: dict[str, Any] = {field: points[field] for field in _POINTS_FIELDS if field in points}
+    notes: list[str] = []
+    if not points.get("full_session", True):
+        notes.append("Too short to count as a real session: no session bonus, and it does not count for the streak.")
+    if points.get("lesson_bonus"):
+        notes.append("Bonus because the child created this lesson themselves (photos taken with the phone).")
+    if points.get("streak_bonus"):
+        notes.append(f"Streak bonus: {points.get('streak_days')} days in a row with a real session.")
+    if points.get("decay_level"):
+        notes.append("Lesson already mastered: its points are halved, suggest another lesson next time.")
+    if points.get("capped"):
+        notes.append(
+            "Daily points limit reached: more revision today still helps learning but earns few or no points."
+        )
+    if notes:
+        shaped["notes"] = notes
+    return shaped
 
 
 async def end_session() -> dict[str, Any]:
@@ -152,12 +197,23 @@ async def end_session() -> dict[str, Any]:
     except client.SenseiServerError as exc:
         return client.error_result(exc)
     context.current.session_id = None
-    return {
+    result: dict[str, Any] = {
         "asked": summary["asked"],
         "right": summary["right"],
         "partial": summary["partial"],
         "wrong": summary["wrong"],
         "skipped": summary["skipped"],
         "to_review": [item["question"] for item in summary["to_review"]][:3],
-        "next_step": "Comment: what went well first, then one or two points to review. Then ask what to do next.",
     }
+    points = summary.get("points")
+    if isinstance(points, dict):
+        result["points"] = _points_for_model(points)
+        result["next_step"] = (
+            "Comment: what went well first, then one or two things to review. Then announce the points briefly and "
+            "warmly, using only the numbers in points. Then ask what to do next."
+        )
+    else:  # older server without the points system: no announcement
+        result["next_step"] = (
+            "Comment: what went well first, then one or two things to review. Then ask what to do next."
+        )
+    return result

@@ -14,7 +14,7 @@ class TutorEndSession(Tool):
     name = "tutor_end_session"
     description = (
         "End the revision session (all questions asked, or the child wants to stop) "
-        "and get the summary: right, partial, wrong answers and the questions to review."
+        "and get the summary: right, partial, wrong answers, the questions to review and the points earned."
     )
     parameters_schema: dict[str, Any] = {"type": "object", "properties": {}, "required": []}
 
