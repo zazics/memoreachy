@@ -5,7 +5,12 @@ from typing import Any
 
 import httpx
 
-from reachy_mini_conversation_app.sensei.settings import REQUEST_TIMEOUT_S, SENSEI_DOJO_URL_ENV, sensei_dojo_url
+from reachy_mini_conversation_app.sensei.settings import (
+    REQUEST_TIMEOUT_S,
+    SENSEI_DOJO_URL_ENV,
+    sensei_dojo_url,
+    forget_discovered_url,
+)
 
 
 logger = logging.getLogger(__name__)
@@ -27,17 +32,19 @@ async def request(method: str, path: str, json: dict[str, Any] | None = None) ->
     """Send one JSON request to ``sensei-dojo`` and return the decoded JSON answer.
 
     Raises:
-        SenseiServerError: on a missing URL, a network failure or an HTTP error (the server's ``detail`` is kept).
+        SenseiServerError: on a server not found, a network failure or an HTTP error (the server's ``detail`` is kept).
 
     """
-    base_url = sensei_dojo_url()
+    base_url = await sensei_dojo_url()
     if base_url is None:
-        raise SenseiServerError(f"{SENSEI_DOJO_URL_ENV} is not configured")
+        raise SenseiServerError(f"sensei-dojo not found on the network and {SENSEI_DOJO_URL_ENV} is not set")
     try:
         async with httpx.AsyncClient(base_url=base_url, timeout=REQUEST_TIMEOUT_S) as client:
             response = await client.request(method, path, json=json)
     except httpx.HTTPError as exc:
         logger.warning("sensei-dojo %s %s failed: %s", method, path, exc)
+        if isinstance(exc, httpx.TransportError):
+            forget_discovered_url()  # the PC may have a new address
         raise SenseiServerError(f"sensei-dojo unreachable: {exc}") from exc
     if response.is_error:
         try:

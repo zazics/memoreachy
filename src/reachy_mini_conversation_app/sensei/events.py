@@ -3,7 +3,8 @@
 The phone never talks to the robot directly: it posts a request to the server, which pushes it on
 ``GET /api/reachy/events`` (decision of 2026-12-12). SSE was chosen over a WebSocket because the flow only goes
 server -> robot and ``httpx`` (already a dependency) can read it. The task reconnects forever with a growing delay,
-so the robot comes back online on its own after a PC or Wi-Fi restart. While the stream is open the server shows
+so the robot comes back online on its own after a PC or Wi-Fi restart, looking for the server again on the network
+when it was found there (its address may have changed). While the stream is open the server shows
 Reachy as online on the phone.
 """
 
@@ -17,7 +18,12 @@ import httpx
 
 from reachy_mini_conversation_app.sensei import modes, client
 from reachy_mini_conversation_app.sensei.context import ChildInfo, LessonInfo
-from reachy_mini_conversation_app.sensei.settings import REQUEST_TIMEOUT_S, SENSEI_DOJO_URL_ENV, sensei_dojo_url
+from reachy_mini_conversation_app.sensei.settings import (
+    REQUEST_TIMEOUT_S,
+    SENSEI_DOJO_URL_ENV,
+    sensei_dojo_url,
+    forget_discovered_url,
+)
 
 
 logger = logging.getLogger(__name__)
@@ -26,7 +32,6 @@ logger = logging.getLogger(__name__)
 _READ_TIMEOUT_S = 45.0
 _RETRY_MIN_S = 1.0
 _RETRY_MAX_S = 30.0
-_NOT_CONFIGURED_RETRY_S = 60.0
 
 
 async def _parse_sse(lines: AsyncIterator[str]) -> AsyncIterator[tuple[str, str]]:
@@ -102,19 +107,25 @@ async def _listen_once(base_url: str) -> None:
 async def run_forever() -> None:
     """Listen to the event stream for the whole life of the app, reconnecting after each failure."""
     delay = _RETRY_MIN_S
-    warned_not_configured = False
+    warned_not_found = False
     while True:
-        base_url = sensei_dojo_url()
+        base_url = await sensei_dojo_url()
         if base_url is None:
-            if not warned_not_configured:
-                logger.warning("%s is not set: Reachy cannot receive requests from the phone", SENSEI_DOJO_URL_ENV)
-                warned_not_configured = True
-            await asyncio.sleep(_NOT_CONFIGURED_RETRY_S)
-            continue
-        try:
-            await _listen_once(base_url)
-            delay = _RETRY_MIN_S  # the stream was up: the next drop starts again with a short delay
-        except (httpx.HTTPError, ValueError, KeyError) as exc:
-            logger.warning("sensei-dojo event stream lost (%s); retrying in %.0f s", exc, delay)
+            if not warned_not_found:
+                logger.warning(
+                    "sensei-dojo not found on the network and %s is not set: Reachy cannot receive requests "
+                    "from the phone until the server is on",
+                    SENSEI_DOJO_URL_ENV,
+                )
+                warned_not_found = True
+        else:
+            warned_not_found = False
+            try:
+                await _listen_once(base_url)
+                delay = _RETRY_MIN_S  # the stream was up: the next drop starts again with a short delay
+            except (httpx.HTTPError, ValueError, KeyError) as exc:
+                logger.warning("sensei-dojo event stream lost (%s); retrying in %.0f s", exc, delay)
+                if isinstance(exc, httpx.TransportError):
+                    forget_discovered_url()
         await asyncio.sleep(delay)
         delay = min(delay * 2, _RETRY_MAX_S)

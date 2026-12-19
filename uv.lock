@@ -2612,6 +2612,7 @@ dependencies = [
     { name = "reachy-mini-dances-library" },
     { name = "sentencepiece" },
     { name = "tzdata" },
+    { name = "zeroconf" },
 ]
 
 [package.dev-dependencies]
@@ -2643,6 +2644,7 @@ requires-dist = [
     { name = "reachy-mini-dances-library" },
     { name = "sentencepiece", specifier = ">=0.2.1" },
     { name = "tzdata" },
+    { name = "zeroconf", specifier = ">=0.150" },
 ]
 
 [package.metadata.requires-dev]

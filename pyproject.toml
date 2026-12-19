@@ -38,6 +38,9 @@ dependencies = [
     "mcp>=2.0,<3",
     "mcp-types>=2.0,<3",
     "httpx2>=2.5.0",
+
+    #reachy-sensei: finds the sensei-dojo server on the home network (mDNS); reachy-mini already depends on it
+    "zeroconf>=0.150",
 ]
 
 [dependency-groups]

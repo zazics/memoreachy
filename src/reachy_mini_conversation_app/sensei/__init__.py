@@ -3,7 +3,7 @@
 Everything specific to the tutor lives in this package, so that the patches to Pollen's files stay short and merges
 from upstream stay easy (every patch is marked with a ``reachy-sensei:`` comment).
 
-- ``settings``: where the ``sensei-dojo`` server is (``SENSEI_DOJO_URL``).
+- ``settings``: where the ``sensei-dojo`` server is (``SENSEI_DOJO_URL``, else found on the network by mDNS).
 - ``client``: thin async HTTP client to ``sensei-dojo``.
 - ``context``: who Reachy is talking to and in which mode (child, lesson, tutor session), plus the prompt parts
   derived from it.
